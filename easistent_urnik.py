@@ -70,6 +70,12 @@ def parse_sr(text):
     for b in blocks:
         # Labels used by accessibility text are not part of the subject.
         b = re.sub(r'^(?:interesna dejavnost|dogodek)\.\s*', '', b, flags=re.I)
+        # Calendar entries are not lesson names.
+        calendar = re.search(r'\bšolski\s+koledar\s*\.\s*(počitnice|praznik)\b', b, re.I)
+        if calendar:
+            label = 'Počitnice' if calendar.group(1).lower() == 'počitnice' else 'Praznik'
+            items.append({'raw': b, 'subject': label})
+            continue
 
         item = {'raw': b}
         teacher = re.search(r'(?:profesor)\s+(.+?)(?=\.\s+učilnica|,\s+učilnica|\.\s+skupine|\.\s+čas|$)', b, re.I)
@@ -107,6 +113,9 @@ def parse_week(page):
     times = extract_times(page)
     days = {}
     for hour, date, body in extract_cells(page):
+        # Weekend entries in the public calendar are not school lessons.
+        if datetime.strptime(date, '%Y-%m-%d').weekday() >= 5:
+            continue
         sr = re.search(r'<span\b[^>]*class="[^"]*public-urnik-sr-only[^"]*"[^>]*>(.*?)</span>', body, re.S | re.I)
         sr_text = clean(sr.group(1)) if sr else ''
         if not sr_text or 'brez vsebine' in sr_text.lower():
